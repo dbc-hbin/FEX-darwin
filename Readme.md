@@ -38,7 +38,7 @@ Use the paired Wine 11.20 EFLAGS transport and the companion continuation patch
 in `Darwin/patches/wine/`. With an unpaired Wine, set `LMISXH_AKMOCL_EFLAGS=0`.
 
 Build and stage both translators and native helpers together, using
-native-host-page PE section alignment. The queue contains 55 FEX patches;
+native-host-page PE section alignment. The queue contains 56 FEX patches;
 seven former local patches now come from the upstream pin. The patch map separates
 current validation from historical receipts. A separate reproduced POPF
 single-step correction accompanies the upgrade. Extended REP/gather probes have

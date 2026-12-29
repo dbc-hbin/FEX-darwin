@@ -13,9 +13,9 @@ The pin is commit `e3b30dda25342362588ed1096494bea019cde4cd`, 39 commits after
 FEX-2611. Preparation fetches that exact SHA and the release tag with ancestry;
 the tag supplies CMake's version name, not the selected source revision.
 
-See [patches/README.md](patches/README.md) for the 56-patch evidence inventory,
+See [patches/README.md](patches/README.md) for the 57-patch evidence inventory,
 runtime reachability, retention reasons, removal checks and historical receipts.
-The retained set is 55 FEX entries (49 local, five Hadron, one Arknights) plus
+The retained set is 56 FEX entries (50 local, five Hadron, one Arknights) plus
 one Wine companion. IDs remain stable; the patch map records removed IDs and
 their upstream replacements. Individual groups are not independent feature switches.
 
@@ -79,10 +79,11 @@ active. `HADRON_HARDWARE_TSO=0` opts out.
 
 The exact patched source tree and patch checksums are authoritative in
 [provenance.json](provenance.json), rather than a copied tree hash in this guide.
-The current queue uses **A633**, excluding A632 and older generated host bytes.
-The latest upstream pin supplies spill-stack cleanup for nonreturning JIT exits,
-replacing local bug-fixes/0036. Its changed host code must not reuse older cache
-entries. A632 introduced the SMC, cache-publication and bit-string corrections.
+The current queue uses **A634**, excluding A633 and older generated host bytes:
+optimizations/0005 changes the code of file-backed blocks.
+A633 came with the latest upstream pin, which supplies spill-stack cleanup for
+nonreturning JIT exits, replacing local bug-fixes/0036. Its changed host code
+must not reuse older cache entries. A632 introduced the SMC, cache-publication and bit-string corrections.
 Read the actual FormatVersion from DiskCache.h in the checked replay.
 Effective hardware TSO now occupies the remaining bit in upstream's process
 feature hash. The cache uses upstream constructor initialization after Windows

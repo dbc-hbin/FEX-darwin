@@ -11,7 +11,7 @@ not application order, and arbitrary subsets/intermediate prefixes are not
 supported feature switches. Hadron and Arknights retain their imported grouping
 and licenses. The Wine companion is applied to Wine, outside the FEX series.
 
-The retained inventory is **56 patches: 55 FEX entries (49 local + 5 Hadron +
+The retained inventory is **57 patches: 56 FEX entries (50 local + 5 Hadron +
 1 Arknights) and 1 Wine companion**. IDs within unchanged categories stay stable. The gaps
 are local bug-fixes 0014, 0017, 0018, 0029, 0030, 0032-0034, 0036,
 optimizations 0002 and instruction-support 0001-0002. Removed IDs are not
@@ -20,7 +20,7 @@ reused. Upstream replacements below retain the supported behavior.
 | Local category | Retained IDs | Count |
 | --- | --- | --- |
 | Defaults/policy | 0001-0003 | 3 |
-| Optimizations | 0001, 0003-0004 | 3 |
+| Optimizations | 0001, 0003-0005 | 4 |
 | Memory lifetime | 0001-0005 | 5 |
 | Correctness/safety | 0001-0013, 0015-0016, 0019-0028, 0031, 0035, 0037-0046 | 37 |
 | Regression asset | 0001 | 1 |
@@ -54,6 +54,9 @@ Bug-fixes/0001 adds effective hardware TSO to upstream's one-byte process hash a
 uses constructor cache initialization, removing the later-init latch and calls.
 Bug-fixes/0021 retains complete x87 addresses and the copy fast path while
 removing the four fixed StoreStackMem addressing fields.
+
+**A634** separates optimizations/0005, which changes the code of file-backed
+blocks.
 
 **A633** separates this upstream update from A632 and older caches because the
 nonreturning JIT exit sequence changes. A632 introduced captured SMC checksums,
@@ -159,6 +162,7 @@ FPS, jitter, map-stutter or memory-plateau improvement.
 | [memory-lifetime/0005](local/memory-lifetime/0005-disk-cache-mapping-lifetime.patch) | A disk-cache IndexedDB is destroyed after mapping a cache file through UnixLib. | WF/native A/B: capture the matching unmapper and exact length. 64 RO + 64 RW cycles release all native mappings. An 8 GiB reservation is virtual address space, not 8 GiB resident RAM. | DiskCache.cpp/.h and appended UnixLib unmap ABI; [R3] mapping-after.stdout.log/native VM observer. Rebuild both PE DLLs and both helpers together. |
 | [optimizations/0003](local/optimizations/0003-full-cache-serialization.patch) | JIT cache submission sees a full disk cache with memory-cache budget zero. | C: skip serialization/copy/queue work for an entry that cannot be retained. Tiny avoided work, no change to guest semantics and no measured game FPS gain. | DiskCache.cpp, Core.cpp, Config.json.in cache budgets. |
 | [optimizations/0004](local/optimizations/0004-duplicate-alu-ir.patch) | Ordinary guest ADD/SUB translation computes result and flags. | C: omit unused duplicate IR before CalculateFlags_ADD/SUB creates the actual result. Tiny translation-work reduction; no game FPS measurement. | OpcodeDispatcher.cpp ADD/SUB handlers. |
+| [optimizations/0005](local/optimizations/0005-file-backed-narrow-operands.patch) | x64 code of a mapped image is compiled with the disk cache enabled. | C: immediates and displacements of up to 32 bits do not change with the image base, so they stay constant and are hashed; branches, RIP-relative displacements and 64-bit immediates stay patchable. Anonymous guest code keeps all masks. Fewer host instructions in one game on an M4; no game FPS gain established. | Frontend.cpp DetectDataMasks, Core.cpp CompileBlock, DiskCache.h FormatVersion. |
 | [bug-fixes/0045](local/bug-fixes/0045-popf-cached-successor-single-step.patch) | Debuggers, protectors or runtime probes set TF with POPF before a previously translated successor. | C + WF A/B: use the inline known RIP so CheckTF cannot be bypassed by an L1 hit. The warm prefixed-CPUID probe fails one instruction late before this one-line change and passes after it. | OpcodeDispatcher.cpp POPFOp, JIT/BranchOps.cpp CheckTF; current `isa-smokes` and `popf-fixed` receipts. |
 | [wine/0001](wine/0001-ntdll-preserve-carried-eflags-on-continuation.patch) | Native ntdll normalizes PSTATE for emulated continuation/thread contexts. | C + WF: preserve software PF/AF/DF packet bits for emulated PCs. Apply to Wine after paired transport; absent/old native ntdll reproduces flags failure. | Wine dlls/ntdll/unix/signal_arm64.c and thread.c; [R1] context_probe, [R9] pairing diagnosis. |
 

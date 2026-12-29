@@ -53,3 +53,4 @@ local/memory-lifetime/0005-disk-cache-mapping-lifetime.patch
 local/optimizations/0003-full-cache-serialization.patch
 local/optimizations/0004-duplicate-alu-ir.patch
 local/bug-fixes/0045-popf-cached-successor-single-step.patch
+local/optimizations/0005-file-backed-narrow-operands.patch

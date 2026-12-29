@@ -1,0 +1,109 @@
+Subject: [PATCH] file-backed narrow operands
+
+Keep immediates and displacements of up to 32 bits constant in file-backed code.
+
+Source: local macOS Wine queue; see ../../README.md for ancestry and dependencies.
+License: ../LICENSE (MIT)
+
+diff --git a/FEXCore/Source/Interface/Core/Core.cpp b/FEXCore/Source/Interface/Core/Core.cpp
+index b16f7e2..42c4092 100644
+--- a/FEXCore/Source/Interface/Core/Core.cpp
++++ b/FEXCore/Source/Interface/Core/Core.cpp
+@@ -875,6 +875,7 @@ uintptr_t ContextImpl::CompileBlock(FEXCore::Core::CpuStateFrame* Frame, uint64_
+   Thread->FrontendDecoder->SetupDecodeInstructionsAtEntry(Thread, GuestRIP, MaxInst);
+ 
+   std::optional<ExecutableFileSectionInfo> Region = SyscallHandler->LookupExecutableFileSection(Thread, GuestRIP);
++  Thread->FrontendDecoder->SetFileBackedCode(Region && Region->FileStartVA);
+   std::optional<DiskCache::CodeHitData> Hit;
+   std::optional<uint64_t> DiskCacheGuestCodeKey;
+   {
+diff --git a/FEXCore/Source/Interface/Core/DiskCache.h b/FEXCore/Source/Interface/Core/DiskCache.h
+index 2cc4255..c668f69 100644
+--- a/FEXCore/Source/Interface/Core/DiskCache.h
++++ b/FEXCore/Source/Interface/Core/DiskCache.h
+@@ -263,7 +263,7 @@ namespace DiskCache {
+   static constexpr uint16_t AnonPrefixGuestBytes = 64;
+   // Darwin code generation uses a separate cache namespace from upstream.
+   // Change this whenever local or upstream code generation changes.
+-  static constexpr uint16_t FormatVersion = 0xA633;
++  static constexpr uint16_t FormatVersion = 0xA634;
+ 
+   static constexpr uint32_t LOOKUP_KEY_MAX_BUCKET_DEPTH = 500;
+ 
+diff --git a/FEXCore/Source/Interface/Core/Frontend.cpp b/FEXCore/Source/Interface/Core/Frontend.cpp
+index d913821..f3d3dcd 100644
+--- a/FEXCore/Source/Interface/Core/Frontend.cpp
++++ b/FEXCore/Source/Interface/Core/Frontend.cpp
+@@ -1429,8 +1429,13 @@ bool Decoder::CheckIfCacheable(FEXCore::Core::InternalThreadState& Thread, const
+ void Decoder::DetectDataMasks(uint64_t OpAddress, DecodedBlocks& Block) {
+   FEXCore::X86Tables::DecodedOperand* LiteralToPatch = nullptr;
+ 
++  // A patchable immediate or displacement is built in a register of its own, where a constant one is often part of the
++  // instruction that uses it. File-backed code only moves with its image: branches, RIP-relative displacements and 64-bit
++  // immediates (absolute addresses) stay patchable, anything narrower is the same at every base and is hashed instead.
++  const bool PatchNarrowOperands = !FileBackedCode;
++
+   // cmp *, imm8 - seen varying in mono jitted code
+-  {
++  if (PatchNarrowOperands) {
+     FEXCore::X86Tables::ModRMDecoded ModRM;
+     ModRM.Hex = DecodeInst->ModRM;
+     if ((DecodeInst->OPRaw == 0x80 || DecodeInst->OPRaw == 0x83) && ModRM.reg == 7 && LastFieldReadSize == 1) {
+@@ -1457,7 +1462,7 @@ void Decoder::DetectDataMasks(uint64_t OpAddress, DecodedBlocks& Block) {
+   DataMaskType Type = DataMaskType::NONE;
+ 
+   // imm32 or imm64 at the end type instructions
+-  if (DecodeInst->TableInfo->Flags & X86Tables::InstFlags::FLAGS_LITERAL_PATCHABLE) {
++  if ((PatchNarrowOperands || LastFieldReadSize == 8) && DecodeInst->TableInfo->Flags & X86Tables::InstFlags::FLAGS_LITERAL_PATCHABLE) {
+     for (auto& Src : DecodeInst->Src) {
+       if (Src.IsLiteral()) {
+         LiteralToPatch = &Src;
+@@ -1510,14 +1515,14 @@ void Decoder::DetectDataMasks(uint64_t OpAddress, DecodedBlocks& Block) {
+           Type = DataMaskType::DISP;
+           OpToPatch->Data.RIPLiteral.PatchableDisp = true;
+           OpToPatch->Data.RIPLiteral.DispOffset = LastFieldReadOffset;
+-        } else if (OpToPatch->IsGPRIndirect()) {
++        } else if (PatchNarrowOperands && OpToPatch->IsGPRIndirect()) {
+           // filter out disp8
+           if (!(ModRM.mod == 1)) {
+             Type = DataMaskType::DISP;
+             OpToPatch->Data.GPRIndirect.PatchableDisp = true;
+             OpToPatch->Data.GPRIndirect.DispOffset = LastFieldReadOffset;
+           }
+-        } else if (OpToPatch->IsSIB()) {
++        } else if (PatchNarrowOperands && OpToPatch->IsSIB()) {
+           FEXCore::X86Tables::SIBDecoded SIB;
+           SIB.Hex = DecodeInst->SIB;
+           // two disp32 cases here
+@@ -1826,6 +1831,7 @@ void Decoder::SetupDecodeInstructionsAtEntry(FEXCore::Core::InternalThreadState*
+   // Reset internal state management
+   Paused = false;
+   BlockResume = -1;
++  FileBackedCode = false;
+   DecodedSize = 0;
+   if (MaxInst == 0) {
+     MaxInst = CTX->Config.MaxInstPerBlock;
+diff --git a/FEXCore/Source/Interface/Core/Frontend.h b/FEXCore/Source/Interface/Core/Frontend.h
+index 650e0e1..dec26b4 100644
+--- a/FEXCore/Source/Interface/Core/Frontend.h
++++ b/FEXCore/Source/Interface/Core/Frontend.h
+@@ -77,6 +77,11 @@ public:
+   uint64_t DecodedMinAddress {};
+   uint64_t DecodedMaxAddress {~0ULL};
+ 
++  // Call between SetupDecodeInstructionsAtEntry (which resets it) and the first decode of the block.
++  void SetFileBackedCode(bool v) {
++    FileBackedCode = v;
++  }
++
+   void SetExternalBranches(fextl::set<uint64_t>* v) {
+     ExternalBranches = v;
+   }
+@@ -161,6 +166,7 @@ private:
+   bool InstructionHasWritableBytes {};
+   bool HitNonExecutableRange {};
+   bool HitBadRelocation {};
++  bool FileBackedCode {};
+   uint32_t HitBreakpoint {~0U};
+ 
+   struct DecodeStream {

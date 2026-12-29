@@ -249,6 +249,10 @@
     {
       "path": "local/bug-fixes/0045-popf-cached-successor-single-step.patch",
       "sha256": "419edf6fdc1e674dd9e251add0becd0d0d027f79fca251344451b62093bfdabc"
+    },
+    {
+      "path": "local/optimizations/0005-file-backed-narrow-operands.patch",
+      "sha256": "964ff5ece97c61f4b97c53e6b3d1cb6e9819ca227a0aa20c5f8dcdaa38de2aa2"
     }
   ],
   "wineCompanionPatches": [
@@ -258,5 +262,5 @@
       "base": "Wine 11.20 with paired PF/AF/DF transport"
     }
   ],
-  "appliedSourceTree": "133e17a807c302fa1b2e44c92f3a0505c2502a4f"
+  "appliedSourceTree": "9862cfcf956ed17044bdba71c185599aeedbaa71"
 }
